@@ -3,12 +3,10 @@ import fs from 'fs';
 import { config } from '../config';
 
 class ImageProcessingService {
-  /**
-   * Remove background from image using remove.bg API
-   */
   async removeBackground(imageBuffer: Buffer): Promise<Buffer> {
     const formData = new FormData();
     formData.append('size', 'auto');
+    formData.append('format', 'png');
     formData.append('image_file', new Blob([imageBuffer]), 'image.png');
 
     const response = await fetch('https://api.remove.bg/v1.0/removebg', {
@@ -28,34 +26,45 @@ class ImageProcessingService {
     return Buffer.from(arrayBuffer);
   }
 
-  /**
-   * Horizontally flip an image
-   */
   async flipHorizontal(imageBuffer: Buffer): Promise<Buffer> {
-    return sharp(imageBuffer).flop().toBuffer();
+    return sharp(imageBuffer, { failOn: 'none' })
+      .ensureAlpha()
+      .flop()
+      .png({ 
+        compressionLevel: 9,
+        palette: false,
+      })
+      .toBuffer();
   }
 
-  /**
-   * Process image: remove background and flip horizontally
-   */
   async processImage(imagePath: string): Promise<Buffer> {
-    // Read the original image
     const imageBuffer = fs.readFileSync(imagePath);
 
-    // Step 1: Remove background
     console.log('Removing background...');
     const bgRemovedBuffer = await this.removeBackground(imageBuffer);
+    
+    const metadata = await sharp(bgRemovedBuffer).metadata();
+    console.log('Remove.bg output:', {
+      format: metadata.format,
+      channels: metadata.channels,
+      hasAlpha: metadata.hasAlpha,
+      width: metadata.width,
+      height: metadata.height,
+    });
 
-    // Step 2: Flip horizontally
     console.log('Flipping image horizontally...');
     const flippedBuffer = await this.flipHorizontal(bgRemovedBuffer);
+    
+    const finalMetadata = await sharp(flippedBuffer).metadata();
+    console.log('Final output:', {
+      format: finalMetadata.format,
+      channels: finalMetadata.channels,
+      hasAlpha: finalMetadata.hasAlpha,
+    });
 
     return flippedBuffer;
   }
 
-  /**
-   * Validate image file
-   */
   validateImage(file: Express.Multer.File): { valid: boolean; error?: string } {
     if (!config.allowedMimeTypes.includes(file.mimetype)) {
       return {

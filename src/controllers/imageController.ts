@@ -1,14 +1,10 @@
 import { Request, Response } from 'express';
-import path from 'path';
 import fs from 'fs';
 import { storageService } from '../services/storageService';
 import { imageProcessingService } from '../services/imageProcessingService';
 import { ApiResponse, ImageRecord } from '../types';
 
 class ImageController {
-  /**
-   * Upload and process an image
-   */
   async uploadAndProcess(req: Request, res: Response): Promise<void> {
     try {
       const file = req.file;
@@ -21,10 +17,8 @@ class ImageController {
         return;
       }
 
-      // Validate image
       const validation = imageProcessingService.validateImage(file);
       if (!validation.valid) {
-        // Clean up uploaded file
         if (fs.existsSync(file.path)) {
           fs.unlinkSync(file.path);
         }
@@ -38,7 +32,6 @@ class ImageController {
       const imageId = storageService.generateImageId();
       const baseUrl = `${req.protocol}://${req.get('host')}`;
 
-      // Create initial record
       const record: ImageRecord = {
         id: imageId,
         originalName: file.originalname,
@@ -48,16 +41,13 @@ class ImageController {
       };
       storageService.saveImageRecord(record);
 
-      // Process image asynchronously
       try {
         const processedBuffer = await imageProcessingService.processImage(file.path);
         storageService.saveProcessedImage(imageId, processedBuffer);
 
-        // Update record status
         record.status = 'completed';
         storageService.saveImageRecord(record);
 
-        // Clean up original upload
         if (fs.existsSync(file.path)) {
           fs.unlinkSync(file.path);
         }
@@ -68,12 +58,10 @@ class ImageController {
           message: 'Image processed successfully',
         } as ApiResponse<ImageRecord>);
       } catch (processingError) {
-        // Update record with error
         record.status = 'failed';
         record.error = processingError instanceof Error ? processingError.message : 'Processing failed';
         storageService.saveImageRecord(record);
 
-        // Clean up original upload
         if (fs.existsSync(file.path)) {
           fs.unlinkSync(file.path);
         }
@@ -136,6 +124,9 @@ class ImageController {
 
       res.set('Content-Type', 'image/png');
       res.set('Content-Disposition', `inline; filename="${id}.png"`);
+      res.set('Cache-Control', 'no-cache, no-store, must-revalidate');
+      res.set('Pragma', 'no-cache');
+      res.set('Expires', '0');
       res.send(imageBuffer);
     } catch (error) {
       console.error('Get image error:', error);

@@ -6,7 +6,6 @@ import { imageController } from '../controllers/imageController';
 
 const router = Router();
 
-// Configure multer for file uploads
 const storage = multer.diskStorage({
   destination: (req, file, cb) => {
     cb(null, config.uploadDir);
@@ -30,8 +29,7 @@ const upload = multer({
     }
   },
 });
-
-// Routes
+  
 router.post('/upload', upload.single('image'), (req, res) => {
   imageController.uploadAndProcess(req, res);
 });

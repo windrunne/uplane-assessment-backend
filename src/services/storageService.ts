@@ -4,7 +4,6 @@ import { v4 as uuidv4 } from 'uuid';
 import { config } from '../config';
 import { ImageRecord } from '../types';
 
-// In-memory store for image records (in production, use a database)
 const imageRecords: Map<string, ImageRecord> = new Map();
 
 class StorageService {
@@ -50,13 +49,11 @@ class StorageService {
     const record = imageRecords.get(imageId);
     if (!record) return false;
 
-    // Delete processed file
     const processedPath = this.getProcessedPath(imageId);
     if (fs.existsSync(processedPath)) {
       fs.unlinkSync(processedPath);
     }
-
-    // Delete from records
+    
     imageRecords.delete(imageId);
     return true;
   }
